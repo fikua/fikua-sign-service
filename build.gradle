@@ -129,7 +129,7 @@ dependencies {
     implementation 'eu.europa.ec.joinup.sd-dss:dss-policy-jaxb'
     implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.87'
-    implementation 'com.nimbusds:nimbus-jose-jwt:10.11'
+    implementation 'com.nimbusds:nimbus-jose-jwt:10.11.1'
     // Users and credentials in PostgreSQL. Without Spring Boot's starters on
     // purpose: the database is optional (DatabaseConfig).
     implementation 'org.springframework:spring-jdbc'
