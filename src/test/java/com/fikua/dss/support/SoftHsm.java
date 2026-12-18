@@ -1,6 +1,7 @@
 package com.fikua.dss.support;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +22,9 @@ public final class SoftHsm {
             "/opt/homebrew/lib/softhsm/libsofthsm2.so",            // Homebrew, Apple silicon
             "/usr/local/lib/softhsm/libsofthsm2.so");
 
+    private static final List<String> UTILS = List.of(
+            "/usr/bin/softhsm2-util", "/opt/homebrew/bin/softhsm2-util", "/usr/local/bin/softhsm2-util");
+
     private static final Optional<String> LIBRARY = init();
 
     private SoftHsm() {}
@@ -37,19 +41,20 @@ public final class SoftHsm {
     private static Optional<String> init() {
         var conf = System.getenv("SOFTHSM2_CONF");
         var library = LIBRARIES.stream().filter(l -> Files.isReadable(Path.of(l))).findFirst();
-        if (conf == null || library.isEmpty()) {
+        var util = UTILS.stream().filter(u -> Files.isExecutable(Path.of(u))).findFirst();
+        if (conf == null || library.isEmpty() || util.isEmpty()) {
             return Optional.empty();
         }
         try {
-            var process = new ProcessBuilder("softhsm2-util", "--init-token", "--free", "--label", "fikua-sign-test",
+            var process = new ProcessBuilder(util.get(), "--init-token", "--free", "--label", "fikua-sign-test",
                     "--pin", PIN, "--so-pin", "5678").redirectErrorStream(true).start();
             var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             if (process.waitFor() != 0) {
                 throw new IllegalStateException("softhsm2-util failed: " + output);
             }
             return library;
-        } catch (IOException _) {
-            return Optional.empty();   // softhsm2-util is not on the PATH
+        } catch (IOException e) {
+            throw new UncheckedIOException("softhsm2-util did not run", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
