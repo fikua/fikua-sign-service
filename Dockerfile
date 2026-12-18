@@ -20,7 +20,9 @@ RUN mkdir /training && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P
 # The upstream image lags behind Alpine's security fixes (openssl and busybox in
 # 2026-12): both stages start from the base with every Alpine package upgraded.
 FROM eclipse-temurin:25-jre-alpine AS base
-RUN apk upgrade --no-cache
+# SoftHSM2: the PKCS#11 token that keeps the credentials' keys (fikua-docs
+# ADR 0023), with its library at /usr/lib/softhsm/libsofthsm2.so.
+RUN apk upgrade --no-cache && apk add --no-cache softhsm
 
 FROM base AS aot
 WORKDIR /app
@@ -41,10 +43,14 @@ FROM base
 # uid/gid 65532, the distroless "nonroot" every Fikua image runs as: the
 # platform writes secret files as root:65532 0640 (fikua-docs conv-deployment.md).
 RUN addgroup -S -g 65532 nonroot && adduser -S -u 65532 -G nonroot nonroot \
- && install -d -o nonroot -g nonroot -m 0750 /var/lib/dss/trusted-lists
+ && install -d -o nonroot -g nonroot -m 0750 /var/lib/dss/trusted-lists \
+ && install -d -o nonroot -g nonroot -m 0700 /var/lib/softhsm/tokens
 # The local copy of the EU trusted lists (TrustedLists); the deployment mounts a
 # volume here so a restart starts from it instead of downloading ~30 MB again.
 VOLUME /var/lib/dss/trusted-lists
+# The token (SoftHSM2's default folder in /etc/softhsm2.conf): its files are
+# the keys, encrypted with a key derived from the user PIN. It goes in the backup.
+VOLUME /var/lib/softhsm/tokens
 USER nonroot
 WORKDIR /app
 COPY --from=aot /app /app

@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.KeyPairGenerator;
+import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.Signature;
@@ -15,6 +16,7 @@ import java.security.spec.X509EncodedKeySpec;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -93,6 +95,32 @@ public class EncryptedDbKeyStore implements CredentialKeyStore {
     @Override
     public void destroy(String credentialId) {
         jdbc.sql("delete from dss_credential_key where credential_id = :id").param("id", credentialId).update();
+    }
+
+    /** The credentials whose key is here. */
+    public List<String> ids() {
+        return jdbc.sql("select credential_id from dss_credential_key order by credential_id")
+                .query(String.class).list();
+    }
+
+    /**
+     * Only for the one-time migration to the PKCS#11 token (fikua-docs ADR 0023
+     * §3): the one operation that takes a key out of this store.
+     */
+    PrivateKey privateKey(String credentialId) {
+        var row = row(credentialId).orElseThrow(() -> new IllegalStateException("No key for " + credentialId));
+        byte[] dek = null;
+        byte[] encoded = null;
+        try {
+            dek = masterKeys.decrypt(row.kekId(), row.dek(), dekContext(credentialId));
+            encoded = masterKeys.decrypt(MasterKeys.aes(dek), row.key(), keyContext(credentialId));
+            return KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(encoded));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Failed to read a key", e);
+        } finally {
+            wipe(dek);
+            wipe(encoded);
+        }
     }
 
     /** Encrypts with the current master key what a previous one still encrypts; the keys do not change. */

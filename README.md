@@ -97,7 +97,10 @@ All settings via environment variables. The container does **not** ship with any
 | `DSS_OAUTH_AUDIENCE` | | The audience those tokens must carry (required with an issuer) |
 | `DSS_DATABASE_URL` | | JDBC URL of the PostgreSQL database of users and credentials; unset, only the users of the configuration |
 | `DSS_DATABASE_USERNAME`, `DSS_DATABASE_PASSWORD` | | Its role, owner of the schema |
-| `DSS_KEYS_MASTER_KEY` | | Master key of the key store, 32 random bytes in Base64 (`openssl rand -base64 32`); unset, no key store |
+| `DSS_KEYS_PKCS11_LIBRARY` | | PKCS#11 library of the token that keeps the keys; in the image, `/usr/lib/softhsm/libsofthsm2.so`. Unset, the keys are in the database |
+| `DSS_KEYS_PKCS11_PIN` | | The token's user PIN (required with the library) |
+| `DSS_KEYS_PKCS11_SLOT_LIST_INDEX` | `0` | The token's position in the library's slot list |
+| `DSS_KEYS_MASTER_KEY` | | Master key of the keys in the database, 32 random bytes in Base64 (`openssl rand -base64 32`). Without it and without a PKCS#11 library, no key store |
 | `DSS_KEYS_PREVIOUS_MASTER_KEY` | | The one it replaces, while it is being changed |
 | `DSS_KEYS_ACCEPTED_CAS_<n>` | | PEM files with the CAs whose certificates are installed (`file:/certs/...`) |
 
@@ -178,7 +181,33 @@ curl -X PUT http://localhost:8080/internal/signing/config \
 
 ## Key store
 
-The service creates the keys of the credentials in its database and they never leave it (fikua-docs ADR 0022): there is no import and no export. A copy of the database is useless without the master key, and without the master key **no key can be recovered**: keep a copy of it apart from both.
+The service creates the keys of the credentials and they never leave it (fikua-docs ADR 0022): there is no import and no export. They are in a PKCS#11 token (SoftHSM2, fikua-docs ADR 0023) when `DSS_KEYS_PKCS11_LIBRARY` is set, and in the database otherwise.
+
+### PKCS#11 token
+
+Each key is generated in the token, sensitive and not extractable, and only signs there. The service uses the JDK's PKCS#11 provider; a real HSM replaces SoftHSM2 by changing the library and the PIN. SoftHSM2 keeps the token in `/var/lib/softhsm/tokens`: a volume, in the backup, with files encrypted with a key derived from the PIN. Without the PIN **no key can be recovered**: keep a copy of it apart from the backup.
+
+The token is created once, with a user PIN and a security officer PIN (only to change the user PIN):
+
+```bash
+docker compose run --rm --entrypoint softhsm2-util dss \
+  --init-token --free --label fikua-sign --pin <user PIN> --so-pin <SO PIN>
+```
+
+Each key has a placeholder certificate, self-signed in the token, because the provider finds keys only through one. It names the key with the credential id and nobody trusts it; the credential's certificate is in the database.
+
+**Moving the keys from the database**, once, with the service stopped and a copy of the database made before. With both `DSS_KEYS_MASTER_KEY` and the token configured:
+
+```bash
+docker compose run --rm -e DSS_COMMAND=migrate-keys-to-pkcs11 \
+  -e DSS_TRUSTED_LISTS_ENABLED=false -e SPRING_MAIN_WEB_APPLICATION_TYPE=none dss
+```
+
+Each key is imported as not extractable, checked against its public key, and deleted from the database after a test signature. It can run again after a failure. While any key is left in the database, the service refuses to start with the token. Then remove `DSS_KEYS_MASTER_KEY`; a copy of the database from before still needs it.
+
+### Keys in the database
+
+Encrypted with a data key each, and the data keys with the master key. A copy of the database is useless without the master key, and without the master key no key can be recovered: keep a copy of it apart from both.
 
 To change the master key without stopping: set the new one as `DSS_KEYS_MASTER_KEY` and the old one as `DSS_KEYS_PREVIOUS_MASTER_KEY`, and restart. At start the data keys are encrypted again with the new one (the log says how many); the credentials' keys do not change. Then remove the old one and restart. Backups made before still need the old one.
 
