@@ -64,6 +64,17 @@ tasks.register('prepareTestCerts', GenerateTestCerts) {
 tasks.named('test') {
     useJUnitPlatform()
     dependsOn 'prepareTestCerts'
+    // The PKCS#11 tests (fikua-docs ADR 0023) run where SoftHSM2 is installed
+    // and are skipped elsewhere. SoftHSM reads its configuration from the
+    // environment when the JVM loads it: a token folder of its own, empty on
+    // every run.
+    def softhsm = layout.buildDirectory.dir('softhsm').get().asFile
+    environment 'SOFTHSM2_CONF', "${softhsm}/softhsm2.conf"
+    doFirst {
+        delete softhsm
+        new File(softhsm, 'tokens').mkdirs()
+        new File(softhsm, 'softhsm2.conf').text = "directories.tokendir = ${softhsm}/tokens\nobjectstore.backend = file\n"
+    }
     finalizedBy 'jacocoTestReport'   // generate the report after tests run
 }
 

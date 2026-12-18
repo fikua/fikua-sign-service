@@ -3,6 +3,9 @@ package com.fikua.dss.config;
 import com.fikua.dss.keys.CredentialCertificates;
 import com.fikua.dss.keys.CredentialKeyStore;
 import com.fikua.dss.keys.EncryptedDbKeyStore;
+import com.fikua.dss.keys.KeyMigration;
+import com.fikua.dss.keys.KeyMigrationCommand;
+import com.fikua.dss.keys.Pkcs11KeyStore;
 import com.fikua.dss.keys.MasterKeys;
 import com.fikua.dss.users.ListSignerCommand;
 import com.fikua.dss.users.ListSigners;
@@ -12,6 +15,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -19,6 +23,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -49,9 +54,24 @@ public class DatabaseConfig {
     @ConfigurationProperties(prefix = "dss.database")
     public record DatabaseProperties(String url, String username, String password, @DefaultValue("5") int poolSize) {}
 
-    /** The master key of the key store and the CAs whose certificates are installed (PEM files). */
+    /**
+     * The key store: a PKCS#11 token when {@code pkcs11.library} is set (fikua-docs
+     * ADR 0023), otherwise the database with the master key. And the CAs whose
+     * certificates are installed (PEM files).
+     */
     @ConfigurationProperties(prefix = "dss.keys")
-    public record KeysProperties(String masterKey, String previousMasterKey, List<String> acceptedCas) {}
+    public record KeysProperties(String masterKey, String previousMasterKey, List<String> acceptedCas,
+                                 Pkcs11 pkcs11) {}
+
+    /** @param slotListIndex the token's position in the library's slot list */
+    public record Pkcs11(String library, @DefaultValue("0") int slotListIndex, String pin) {}
+
+    // Conditions on the key store; an empty variable counts as unset. They read
+    // the environment, so the master key is never part of an expression.
+    private static final String TOKEN = "!(environment.getProperty('dss.keys.pkcs11.library') ?: '').isEmpty()";
+    private static final String MASTER_KEY = "!(environment.getProperty('dss.keys.master-key') ?: '').isEmpty()";
+    private static final String DATABASE_KEY_STORE = "!(" + TOKEN + ") and " + MASTER_KEY;
+    private static final String ANY_KEY_STORE = TOKEN + " or " + MASTER_KEY;
 
     @Bean(destroyMethod = "close")
     HikariDataSource dataSource(DatabaseProperties properties) {
@@ -72,13 +92,35 @@ public class DatabaseConfig {
         return new ManagedUsers(JdbcClient.create(dataSource), passwordEncoder, Clock.systemUTC());
     }
 
-    /** After managedUsers, which migrates the database. */
+    /** The keys in a PKCS#11 token. */
     @Bean
     @DependsOn("managedUsers")
-    @ConditionalOnProperty("dss.keys.master-key")
+    // The two stores are never there together; @Primary only says so to the reader and to Sonar.
+    @Primary
+    @ConditionalOnExpression(TOKEN)
+    Pkcs11KeyStore pkcs11KeyStore(KeysProperties properties, DataSource dataSource, Environment environment) {
+        var pkcs11 = properties.pkcs11();
+        if (pkcs11.pin() == null || pkcs11.pin().isBlank()) {
+            throw new IllegalStateException("dss.keys.pkcs11.pin is required with dss.keys.pkcs11.library");
+        }
+        // Keys still in the database would not sign: they move first.
+        if (!KeyMigrationCommand.NAME.equals(environment.getProperty("dss.command"))) {
+            var left = JdbcClient.create(dataSource).sql("select count(*) from dss_credential_key")
+                    .query(Long.class).single();
+            if (left > 0) {
+                throw new IllegalStateException(left + " keys are still in the database: run "
+                        + KeyMigrationCommand.NAME + " before starting with the PKCS#11 token");
+            }
+        }
+        return new Pkcs11KeyStore(pkcs11.library(), pkcs11.slotListIndex(), pkcs11.pin().toCharArray());
+    }
+
+    /** Until the keys move to the token. After managedUsers, which migrates the database. */
+    @Bean
+    @DependsOn("managedUsers")
+    @ConditionalOnExpression(DATABASE_KEY_STORE)
     CredentialKeyStore credentialKeyStore(DataSource dataSource, KeysProperties properties) {
-        var store = new EncryptedDbKeyStore(JdbcClient.create(dataSource),
-                new MasterKeys(properties.masterKey(), properties.previousMasterKey()));
+        var store = databaseKeyStore(dataSource, properties);
         var rewrapped = store.rewrap();
         if (rewrapped > 0) {
             log.atInfo().setMessage("keys encrypted again with the current master key")
@@ -87,8 +129,26 @@ public class DatabaseConfig {
         return store;
     }
 
+    private static EncryptedDbKeyStore databaseKeyStore(DataSource dataSource, KeysProperties properties) {
+        return new EncryptedDbKeyStore(JdbcClient.create(dataSource),
+                new MasterKeys(properties.masterKey(), properties.previousMasterKey()));
+    }
+
+    /** Only while the operator moves the keys to the token: it needs both stores. */
+    // To the operator's terminal and not to a log, as the list signer's command.
+    @SuppressWarnings("java:S106")
     @Bean
-    @ConditionalOnProperty("dss.keys.master-key")
+    @ConditionalOnProperty(name = "dss.command", havingValue = KeyMigrationCommand.NAME)
+    KeyMigrationCommand keyMigrationCommand(DataSource dataSource, KeysProperties properties,
+                                            Pkcs11KeyStore token) {
+        if (properties.masterKey() == null || properties.masterKey().isBlank()) {
+            throw new IllegalStateException("The move needs dss.keys.master-key to read the database's keys");
+        }
+        return new KeyMigrationCommand(new KeyMigration(databaseKeyStore(dataSource, properties), token), System.out);
+    }
+
+    @Bean
+    @ConditionalOnExpression(ANY_KEY_STORE)
     ManagedCredentials managedCredentials(ManagedUsers users, CredentialKeyStore keys, KeysProperties properties,
                                           DataSource dataSource, DssProperties configuration) {
         var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));

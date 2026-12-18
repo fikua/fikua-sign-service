@@ -19,10 +19,12 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: fikua/fikua-platform-ci-workflows/.github/workflows/java-ci.yml@07c053a221cd7fe6b9f6d21a36010d98131da80a  # v1.5.0
+    uses: fikua/fikua-platform-ci-workflows/.github/workflows/java-ci.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
     with:
       # build runs the tests; jacocoTestReport writes the XML report Sonar reads.
       gradle-tasks: build jacocoTestReport
+      # The PKCS#11 key store is tested against a real SoftHSM2 token (fikua-docs ADR 0023).
+      apt-packages: softhsm2
       # Dependabot runs get no Actions secrets (SONAR_TOKEN); its pull requests
       # are built and tested, and Sonar analyses main once they are merged.
       sonar: ${{ github.ref_type != 'tag' && github.event_name != 'workflow_dispatch' && github.actor != 'dependabot[bot]' }}
@@ -31,7 +33,7 @@ jobs:
 
   gitleaks:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
-    uses: fikua/fikua-platform-ci-workflows/.github/workflows/gitleaks.yml@07c053a221cd7fe6b9f6d21a36010d98131da80a  # v1.5.0
+    uses: fikua/fikua-platform-ci-workflows/.github/workflows/gitleaks.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
 
   release:
     needs: test
@@ -39,7 +41,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: fikua/fikua-platform-ci-workflows/.github/workflows/image-release.yml@07c053a221cd7fe6b9f6d21a36010d98131da80a  # v1.5.0
+    uses: fikua/fikua-platform-ci-workflows/.github/workflows/image-release.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
     with:
       image: fikua-digital-signature-service
     secrets:

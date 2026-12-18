@@ -22,6 +22,7 @@ import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.StringReader;
+import java.lang.reflect.Modifier;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.PublicKey;
@@ -31,6 +32,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import static com.fikua.dss.support.TestCa.pem;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -91,12 +93,24 @@ class KeyStoreTest {
 
     // -- the key never goes in or out ------------------------------------------
 
+    /**
+     * The one-time move to the token (ADR 0023 §3): not public, so nothing
+     * outside this package reaches them.
+     */
+    private static final Set<String> MIGRATION_ONLY = Set.of(
+            "EncryptedDbKeyStore.privateKey", "Pkcs11KeyStore.importKey");
+
     @Test
     void noOperationTakesOrReturnsAPrivateKey() {
-        for (var type : List.of(CredentialKeyStore.class, EncryptedDbKeyStore.class, ManagedCredentials.class,
-                CredentialCertificates.class)) {
+        for (var type : List.of(CredentialKeyStore.class, EncryptedDbKeyStore.class, Pkcs11KeyStore.class,
+                ManagedCredentials.class, CredentialCertificates.class)) {
             for (var method : type.getDeclaredMethods()) {
-                if (method.isSynthetic()) continue;
+                // Private methods are not operations: Pkcs11KeyStore holds the token's key handle.
+                if (method.isSynthetic() || Modifier.isPrivate(method.getModifiers())) continue;
+                if (MIGRATION_ONLY.contains(type.getSimpleName() + "." + method.getName())) {
+                    assertFalse(Modifier.isPublic(method.getModifiers()), method.toString());
+                    continue;
+                }
                 assertFalse(PrivateKey.class.isAssignableFrom(method.getReturnType()), method.toString());
                 assertFalse(Arrays.stream(method.getParameterTypes()).anyMatch(PrivateKey.class::isAssignableFrom),
                         method.toString());
