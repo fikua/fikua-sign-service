@@ -48,7 +48,7 @@ public final class SoftHsm {
                 throw new IllegalStateException("softhsm2-util failed: " + output);
             }
             return library;
-        } catch (IOException e) {
+        } catch (IOException _) {
             return Optional.empty();   // softhsm2-util is not on the PATH
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

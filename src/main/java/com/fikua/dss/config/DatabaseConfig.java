@@ -23,6 +23,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -94,6 +95,8 @@ public class DatabaseConfig {
     /** The keys in a PKCS#11 token. */
     @Bean
     @DependsOn("managedUsers")
+    // The two stores are never there together; @Primary only says so to the reader and to Sonar.
+    @Primary
     @ConditionalOnExpression(TOKEN)
     Pkcs11KeyStore pkcs11KeyStore(KeysProperties properties, DataSource dataSource, Environment environment) {
         var pkcs11 = properties.pkcs11();

@@ -69,7 +69,7 @@ public class EncryptedDbKeyStore implements CredentialKeyStore {
         if (digest.length != SHA256_BYTES) {
             throw new IllegalArgumentException("Not a SHA-256 digest");
         }
-        var row = row(credentialId).orElseThrow(() -> new IllegalStateException("No key for " + credentialId));
+        var row = required(credentialId);
         byte[] dek = null;
         byte[] encoded = null;
         try {
@@ -89,7 +89,7 @@ public class EncryptedDbKeyStore implements CredentialKeyStore {
 
     @Override
     public PublicKey publicKey(String credentialId) {
-        return row(credentialId).orElseThrow(() -> new IllegalStateException("No key for " + credentialId)).publicKey();
+        return required(credentialId).publicKey();
     }
 
     @Override
@@ -108,7 +108,7 @@ public class EncryptedDbKeyStore implements CredentialKeyStore {
      * §3): the one operation that takes a key out of this store.
      */
     PrivateKey privateKey(String credentialId) {
-        var row = row(credentialId).orElseThrow(() -> new IllegalStateException("No key for " + credentialId));
+        var row = required(credentialId);
         byte[] dek = null;
         byte[] encoded = null;
         try {
@@ -147,6 +147,10 @@ public class EncryptedDbKeyStore implements CredentialKeyStore {
     }
 
     private record Row(String kekId, Encrypted dek, Encrypted key, PublicKey publicKey) {}
+
+    private Row required(String credentialId) {
+        return row(credentialId).orElseThrow(() -> new IllegalStateException("No key for " + credentialId));
+    }
 
     private Optional<Row> row(String credentialId) {
         return jdbc.sql("""

@@ -79,8 +79,9 @@ class Pkcs11KeyStoreTest {
         keys.generate(id);
         keys.destroy(id);
 
+        var digest = digest();
         assertFalse(keys.contains(id));
-        assertThrows(IllegalStateException.class, () -> keys.sign(id, digest()));
+        assertThrows(IllegalStateException.class, () -> keys.sign(id, digest));
         assertThrows(IllegalStateException.class, () -> keys.publicKey(id));
         keys.destroy(id);   // nothing left: does nothing
     }
