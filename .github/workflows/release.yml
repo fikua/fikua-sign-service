@@ -42,9 +42,7 @@ jobs:
     with:
       image: fikua-digital-signature-service
       version: ${{ needs.check.outputs.version }}
-    secrets:
-      DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-      DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
+      dockerhub: false
 
   release:
     needs: [check, image]
