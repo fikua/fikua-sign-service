@@ -1,7 +1,7 @@
 name: CI
 
 # Shared workflows: fikua/fikua-platform-ci-workflows (ADR 0018). Publishes
-# fikua/fikua-digital-signature-service on every push to main and every v*.*.*
+# ghcr.io/fikua/fikua-digital-signature-service on every push to main and every v*.*.*
 # tag once the build passes; deploying it is a separate step.
 on:
   push:
@@ -44,6 +44,4 @@ jobs:
     uses: fikua/fikua-platform-ci-workflows/.github/workflows/image-release.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
     with:
       image: fikua-digital-signature-service
-    secrets:
-      DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-      DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
+      dockerhub: false

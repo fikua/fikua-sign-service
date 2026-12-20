@@ -306,7 +306,7 @@ Spec is at [`/v3/api-docs`](http://localhost:9090/v3/api-docs); the interactive 
 
 ## Releases
 
-- **Image:** `ghcr.io/fikua/fikua-digital-signature-service` (also on Docker Hub until ADR 0015 closes it).
+- **Image:** `ghcr.io/fikua/fikua-digital-signature-service`.
 - **CI:** `.github/workflows/ci.yml` (shared workflows) publishes `latest` and `sha-<short>` on every push to `main`, and `X.Y.Z` on every `vX.Y.Z` tag.
 - **Version:** the `vX.Y.Z` tag is the release. The image build passes it to Gradle (`VERSION` → `-PreleaseVersion`); other builds are `0.0.0-dev`.
 - **Scheduled release:** `.github/workflows/release.yml` runs every Monday. It releases the next patch version when `main` changed since the last tag, or when that image has fixable HIGH/CRITICAL OS findings (fikua-platform-ci-workflows, "Scheduled release"). A minor or major release is still a tag pushed by hand.
