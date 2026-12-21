@@ -123,7 +123,7 @@ dependencies {
     implementation platform('io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom:2.34.0')
     implementation 'io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter'
     // EU DSS (European Commission): signatures and, later, trust lists.
-    implementation platform('eu.europa.ec.joinup.sd-dss:dss-bom:6.5.1')
+    implementation platform('eu.europa.ec.joinup.sd-dss:dss-bom:6.5.2')
     implementation 'eu.europa.ec.joinup.sd-dss:dss-jades'
     implementation 'eu.europa.ec.joinup.sd-dss:dss-cades'
     implementation 'eu.europa.ec.joinup.sd-dss:dss-cms-object'
