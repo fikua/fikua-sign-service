@@ -19,7 +19,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: fikua/fikua-platform-ci-workflows/.github/workflows/java-ci.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
+    uses: fikua/fikua-platform-ci-workflows/.github/workflows/java-ci.yml@a12adf800eb4022947e0108d50ffcbf355300098  # v2.2.0
     with:
       # build runs the tests; jacocoTestReport writes the XML report Sonar reads.
       gradle-tasks: build jacocoTestReport
@@ -33,7 +33,7 @@ jobs:
 
   gitleaks:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
-    uses: fikua/fikua-platform-ci-workflows/.github/workflows/gitleaks.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
+    uses: fikua/fikua-platform-ci-workflows/.github/workflows/gitleaks.yml@a12adf800eb4022947e0108d50ffcbf355300098  # v2.2.0
 
   release:
     needs: test
@@ -41,7 +41,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: fikua/fikua-platform-ci-workflows/.github/workflows/image-release.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
+    uses: fikua/fikua-platform-ci-workflows/.github/workflows/image-release.yml@a12adf800eb4022947e0108d50ffcbf355300098  # v2.2.0
     with:
       image: fikua-digital-signature-service
       dockerhub: false
