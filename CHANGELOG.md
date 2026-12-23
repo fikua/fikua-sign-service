@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (migration V3).
 
 ### Changed
+- The licence is proprietary with source available, no longer Apache-2.0. Versions already
+  published keep Apache-2.0.
 - The release version comes from the `vX.Y.Z` tag, not from `build.gradle`.
 - A scheduled workflow releases a patch version every Monday when `main` changed or the
   image has fixable HIGH/CRITICAL OS findings. Its GitHub release carries the notes; this
