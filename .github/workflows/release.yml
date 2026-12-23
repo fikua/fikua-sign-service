@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: fikua/fikua-platform-ci-workflows/.github/workflows/release-check.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
+    uses: fikua/fikua-platform-ci-workflows/.github/workflows/release-check.yml@a12adf800eb4022947e0108d50ffcbf355300098  # v2.2.0
     with:
       image: fikua-digital-signature-service
 
@@ -27,7 +27,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: fikua/fikua-platform-ci-workflows/.github/workflows/java-ci.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
+    uses: fikua/fikua-platform-ci-workflows/.github/workflows/java-ci.yml@a12adf800eb4022947e0108d50ffcbf355300098  # v2.2.0
     with:
       apt-packages: softhsm2
       gradle-tasks: build
@@ -38,7 +38,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: fikua/fikua-platform-ci-workflows/.github/workflows/image-release.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
+    uses: fikua/fikua-platform-ci-workflows/.github/workflows/image-release.yml@a12adf800eb4022947e0108d50ffcbf355300098  # v2.2.0
     with:
       image: fikua-digital-signature-service
       version: ${{ needs.check.outputs.version }}
@@ -48,6 +48,6 @@ jobs:
     needs: [check, image]
     permissions:
       contents: write
-    uses: fikua/fikua-platform-ci-workflows/.github/workflows/github-release.yml@caf7ec885c904e054d4a84845a6d71bbdb2c402c  # v2.1.0
+    uses: fikua/fikua-platform-ci-workflows/.github/workflows/github-release.yml@a12adf800eb4022947e0108d50ffcbf355300098  # v2.2.0
     with:
       version: ${{ needs.check.outputs.version }}
