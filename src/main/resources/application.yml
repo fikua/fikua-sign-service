@@ -145,3 +145,6 @@ logging:
     io.micrometer: WARN
     sun.net: WARN
     org.springdoc: WARN
+    # EU DSS logs every step of a trusted list refresh at INFO; TrustedLists logs
+    # the result.
+    eu.europa.esig: WARN

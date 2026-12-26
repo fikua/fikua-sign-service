@@ -70,7 +70,7 @@ public class TrustedLists {
         var cache = new File(properties.cacheDirectory());
         job.setListOfTrustedListSources(europeanLotl(properties));
         job.setOfflineDataLoader(loader(cache, -1, new IgnoreDataLoader()));
-        job.setOnlineDataLoader(loader(cache, 0, downloader));
+        job.setOnlineDataLoader(new UnchangedListLoader(cache, downloader));
         job.setTrustedListCertificateSource(certificates);
         job.setSynchronizationStrategy(new ExpirationAndSignatureCheckStrategy());
     }

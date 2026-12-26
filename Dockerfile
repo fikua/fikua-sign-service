@@ -37,7 +37,7 @@ RUN for v in $(env | sed -n 's/^\(OTEL_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done;
     DSS_USERS_0_CREDENTIALS_0_ID=training DSS_USERS_0_CREDENTIALS_0_PASSWORD=training \
     DSS_USERS_0_CREDENTIALS_0_CERTIFICATE_CERT_PATH=file:/training/cert.pem \
     DSS_USERS_0_CREDENTIALS_0_CERTIFICATE_KEY_PATH=file:/training/key.pem \
-    java -XX:AOTCacheOutput=/app/dss.aot -Dspring.context.exit=onRefresh -jar /app/dss.jar
+    java -XX:+UseSerialGC -XX:+UseCompactObjectHeaders -Xmx320m -XX:AOTCacheOutput=/app/dss.aot -Dspring.context.exit=onRefresh -jar /app/dss.jar
 
 FROM base
 # uid/gid 65532, the distroless "nonroot" every Fikua image runs as: the
@@ -61,7 +61,9 @@ EXPOSE 9090
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \
     CMD wget -q -O /dev/null "http://127.0.0.1:${SERVER_PORT:-9090}/health" || exit 1
 # A JVM that does not match the cache ignores it with a warning and starts as before.
-# Heap: 60 % of the container limit (the JVM default is 25 %). With the EU
-# trusted lists ~145 MB stay live and a refresh peaks near 360 MB; outside the
-# heap the JVM takes ~130 MB more. Sized for a 640 MB limit.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-XX:AOTCache=/app/dss.aot", "-jar", "/app/dss.jar"]
+# Heap: a fixed 320 MB, not a share of the container limit, because the JVM keeps
+# any heap that a refresh of the EU trusted lists has filled. ~150 MB stay live;
+# with 256 MB a load test made three times more full collections. Compact object
+# headers (JEP 519) make those objects smaller; the AOT cache needs the same
+# setting as its training run. Serial is what the JVM picks with 1 CPU.
+ENTRYPOINT ["java", "-XX:+UseSerialGC", "-XX:+UseCompactObjectHeaders", "-Xmx320m", "-XX:AOTCache=/app/dss.aot", "-jar", "/app/dss.jar"]

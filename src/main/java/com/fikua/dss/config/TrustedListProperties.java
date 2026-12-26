@@ -16,7 +16,7 @@ public record TrustedListProperties(
         @DefaultValue("https://ec.europa.eu/tools/lotl/eu-lotl.xml") String lotlUrl,
         @DefaultValue("https://eur-lex.europa.eu/eli/C/2026/1944/oj") String officialJournalUrl,
         @DefaultValue("/var/lib/dss/trusted-lists") String cacheDirectory,
-        @DefaultValue("PT1H") Duration refresh,
+        @DefaultValue("PT6H") Duration refresh,
         // Older than this, the copy is stale and /health says warn.
         @DefaultValue("PT26H") Duration maxAge
 ) {}
