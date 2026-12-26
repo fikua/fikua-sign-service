@@ -1,5 +1,9 @@
 # Fikua Sign
 
+**State:** Sandbox · running for the test environments of Fikua Ohvea and other systems. What anyone can see: [trust.fikua.com](https://trust.fikua.com/en/).
+
+> **Sandbox project.** Fikua is not a trust service provider. The certificates it signs with are test certificates and have no legal validity.
+
 Spring Boot service implementing the [Cloud Signature Consortium (CSC) API](https://cloudsignatureconsortium.org/resources/), exposing both **CSC v1 (1.0.3.0)** and **CSC v2 (2.1.0.1)** as strict, version-conformant surfaces in parallel (`/csc/v1/...` and `/csc/v2/...`). Initial mode is a **mock Trust Service Provider (TSP)** for local development and CI testing of remote signing flows used by Issuer/EBW components in the EUDI Wallet stack. It signs with the European Commission's DSS libraries.
 
 > [!NOTE]
