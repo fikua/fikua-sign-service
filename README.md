@@ -275,7 +275,7 @@ Client                                  DSS
 
 ## EU trusted lists
 
-A local copy of the EU List of Trusted Lists and the national lists (ETSI TS 119 612, `TrustedLists`), the base for validating certificates (fikua-docs ADR 0021). After the start a background thread loads the copy from `/var/lib/dss/trusted-lists` and then downloads what changed, every hour; the first full load takes a few minutes with 1 CPU. The LoTL signature is checked against the signers announced in the Official Journal (`src/main/resources/trust/eu-lotl-signers.p12`, public certificates from the EU DSS demonstrations, OJ C/2026/1944); a list with an invalid signature or expired is not trusted. `/health` reports `trustedLists` as `warn` while the copy is missing or older than 26 h.
+A local copy of the EU List of Trusted Lists and the national lists (ETSI TS 119 612, `TrustedLists`), the base for validating certificates (fikua-docs ADR 0021). After the start a background thread loads the copy from `/var/lib/dss/trusted-lists` and then downloads what changed, every 6 hours; the first full load takes a few minutes with 1 CPU. A list is downloaded only when the SHA-256 its publisher puts next to it (`.sha2`, clause 6.1) differs from the copy, or the copy is a day old; about a third of the lists have no usable `.sha2` and are downloaded every time. The LoTL signature is checked against the signers announced in the Official Journal (`src/main/resources/trust/eu-lotl-signers.p12`, public certificates from the EU DSS demonstrations, OJ C/2026/1944); a list with an invalid signature or expired is not trusted. `/health` reports `trustedLists` as `warn` while the copy is missing or older than 26 h.
 
 | Property | Default |
 | --- | --- |
@@ -283,7 +283,7 @@ A local copy of the EU List of Trusted Lists and the national lists (ETSI TS 119
 | `dss.trusted-lists.lotl-url` | `https://ec.europa.eu/tools/lotl/eu-lotl.xml` |
 | `dss.trusted-lists.official-journal-url` | `https://eur-lex.europa.eu/eli/C/2026/1944/oj` |
 | `dss.trusted-lists.cache-directory` | `/var/lib/dss/trusted-lists` |
-| `dss.trusted-lists.refresh` | `PT1H` |
+| `dss.trusted-lists.refresh` | `PT6H` |
 | `dss.trusted-lists.max-age` | `PT26H` |
 
 When the Commission announces new LoTL signers in a new OJ publication, update the URL and the keystore (from the EU DSS demonstrations).

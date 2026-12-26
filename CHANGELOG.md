@@ -15,6 +15,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - The licence is proprietary with source available, no longer Apache-2.0. Versions already
   published keep Apache-2.0.
+- **Less memory for the EU trusted lists** (#56): the heap is a fixed 320 MB instead of 60 % of the
+  container limit, with compact object headers. In a load test with a 1 GB limit the process
+  used 552 MB instead of 841 MB.
+- The trusted lists are refreshed every 6 hours instead of every hour, and a list is downloaded
+  only when its published `.sha2` changed or the copy is a day old (3 MB instead of 13 MB).
+- EU DSS logs at WARN; its INFO wrote every step of a refresh.
 - The release version comes from the `vX.Y.Z` tag, not from `build.gradle`.
 - A scheduled workflow releases a patch version every Monday when `main` changed or the
   image has fixable HIGH/CRITICAL OS findings. Its GitHub release carries the notes; this

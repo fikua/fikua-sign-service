@@ -2,12 +2,18 @@ package com.fikua.dss.trust;
 
 import com.fikua.dss.config.TrustedListProperties;
 import eu.europa.esig.dss.service.http.commons.CommonsDataLoader;
+import eu.europa.esig.dss.enumerations.DigestAlgorithm;
+import eu.europa.esig.dss.model.DSSDocument;
 import eu.europa.esig.dss.model.DSSException;
+import eu.europa.esig.dss.spi.DSSUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.health.contributor.Status;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -81,6 +87,56 @@ class TrustedListsTest {
         assertEquals(NOW, lists.state().lastRefresh(), "the first refresh ran on the background thread");
     }
 
+    @Test
+    void anUnchangedListIsNotDownloadedAgain(@TempDir Path cache) {
+        var web = new Web();
+        web.publish("list one");
+        var loader = new UnchangedListLoader(cache.toFile(), web);
+
+        loader.getDocument(Web.LIST);
+        loader.getDocument(Web.LIST);
+        assertEquals(1, web.listDownloads, "its .sha2 matches the local copy");
+
+        web.publish("list two");
+        var document = loader.getDocument(Web.LIST);
+        assertEquals(2, web.listDownloads, "its .sha2 changed");
+        assertEquals("<list>list two</list>", text(document));
+    }
+
+    @Test
+    void aListWithoutDigestIsDownloadedEveryTime(@TempDir Path cache) {
+        var web = new Web();
+        web.publish("list one");
+        web.digest = null;
+        var loader = new UnchangedListLoader(cache.toFile(), web);
+
+        loader.getDocument(Web.LIST);
+        assertEquals("<list>list one</list>", text(loader.getDocument(Web.LIST)));
+
+        assertEquals(2, web.listDownloads);
+    }
+
+    @Test
+    void anUnchangedListIsDownloadedAgainAfterADay(@TempDir Path cache) throws Exception {
+        var web = new Web();
+        web.publish("list one");
+        var loader = new UnchangedListLoader(cache.toFile(), web);
+        loader.getDocument(Web.LIST);
+
+        try (var files = Files.list(cache)) {
+            for (var file : files.toList()) {
+                Files.setLastModifiedTime(file, FileTime.from(Instant.now().minus(Duration.ofHours(25))));
+            }
+        }
+        loader.getDocument(Web.LIST);
+
+        assertEquals(2, web.listDownloads, "a .sha2 its publisher forgot to update does not hold a list back");
+    }
+
+    private static String text(DSSDocument document) {
+        return new String(DSSUtils.toByteArray(document), StandardCharsets.UTF_8);
+    }
+
     private static TrustedListProperties properties(Path cache) {
         return new TrustedListProperties(true, "https://example.invalid/lotl.xml",
                 "https://example.invalid/oj", cache.toString(), Duration.ofHours(1), Duration.ofHours(26));
@@ -91,6 +147,31 @@ class TrustedListsTest {
         @Override
         public byte[] get(String url) {
             throw new DSSException("offline");
+        }
+    }
+
+    /** One list and its .sha2 file, counting the downloads of the list. */
+    private static final class Web extends CommonsDataLoader {
+        static final String LIST = "https://example.invalid/tl.xml";
+        private byte[] list;
+        private byte[] digest;
+        private int listDownloads;
+
+        void publish(String text) {
+            list = ("<list>" + text + "</list>").getBytes(StandardCharsets.UTF_8);
+            digest = DSSUtils.toHex(DSSUtils.digest(DigestAlgorithm.SHA256, list)).getBytes(StandardCharsets.UTF_8);
+        }
+
+        @Override
+        public byte[] get(String url) {
+            if (LIST.equals(url)) {
+                listDownloads++;
+                return list;
+            }
+            if (digest == null) {
+                throw new DSSException("404");
+            }
+            return digest;
         }
     }
 
