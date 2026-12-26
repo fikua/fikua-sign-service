@@ -319,7 +319,9 @@ Conventional Commits, squash-merge to `main`. PRs welcome — please keep mock-m
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and, for third-party software, [NOTICE](NOTICE).
+Proprietary, source available. You may read the code; any other use needs prior written permission. See [LICENSE](LICENSE) and, for third-party software, [NOTICE](NOTICE). Versions published under Apache-2.0 keep that licence.
+
+Licensing contact: <hola@fikua.com>.
 
 ## References
 

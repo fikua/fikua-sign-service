@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (migration V3).
 
 ### Changed
+- The licence is proprietary with source available, no longer Apache-2.0. Versions already
+  published keep Apache-2.0.
 - **Less memory for the EU trusted lists** (#56): the heap is a fixed 320 MB instead of 60 % of the
   container limit, with compact object headers. In a load test with a 1 GB limit the process
   used 552 MB instead of 841 MB.

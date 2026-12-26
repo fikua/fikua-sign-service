@@ -65,7 +65,7 @@ config.
 ## Release & deployment
 
 - **Image:** `ghcr.io/fikua/fikua-digital-signature-service`.
-- **Repo:** `github.com/fikua/fikua-sign-service` (public, Apache-2.0; formerly `fikua-digital-signature-service`, GitHub redirects the old URL).
+- **Repo:** `github.com/fikua/fikua-sign-service` (public, proprietary with source available; formerly `fikua-digital-signature-service`, GitHub redirects the old URL).
 - **CI:** `.github/workflows/ci.yml` (shared workflows) publishes `latest`
   and `sha-<short>` on push to `main`, and `X.Y.Z` on `v*.*.*` tags.
 - **Version:** the tag is the release (`VERSION` build arg → `-PreleaseVersion`);
