@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.health.contributor.Status;
 
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -85,6 +89,33 @@ class TrustedListsTest {
         lists.stop();
 
         assertEquals(NOW, lists.state().lastRefresh(), "the first refresh ran on the background thread");
+    }
+
+    @Test
+    void stopEndsTheThreadThatVerifiesTheLists(@TempDir Path cache) throws Exception {
+        var lists = new TrustedLists(properties(cache), Clock.fixed(NOW, ZoneOffset.UTC), new Offline());
+        lists.refresh(false);
+        var verifier = Thread.getAllStackTraces().keySet().stream()
+                .filter(t -> t.getName().equals("trusted-lists-analysis")).toList();
+        assertFalse(verifier.isEmpty());
+
+        lists.stop();
+
+        for (var thread : verifier) {
+            thread.join(2_000);
+        }
+        assertTrue(verifier.stream().anyMatch(t -> !t.isAlive()));
+    }
+
+    @Test
+    void aServerThatNeverAnswersIsGivenUp() throws Exception {
+        try (var silent = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            var downloader = TrustedLists.downloader(Duration.ofMillis(300));
+            var url = "http://127.0.0.1:" + silent.getLocalPort() + "/tl.xml";
+
+            assertTimeoutPreemptively(Duration.ofSeconds(10),
+                    () -> assertThrows(DSSException.class, () -> downloader.get(url)));
+        }
     }
 
     @Test

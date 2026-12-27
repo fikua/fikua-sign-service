@@ -19,7 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - An expired certificate of one deployment credential no longer makes the whole service
   unhealthy, which stopped every client: `GET /health` answers 200 with `warn` for `certificate`.
 - Signing works normally while the EU trusted lists load, after a start and in each refresh
-  (#107): the lists are verified one at a time, not some 30 at once on one CPU.
+  (#107): the lists are verified one at a time, not some 30 at once on one CPU. A list server
+  that does not answer is given up after 15 s, not 60 s.
 
 ### Changed
 - The licence is proprietary with source available, no longer Apache-2.0. Versions already

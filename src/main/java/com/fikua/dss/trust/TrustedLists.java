@@ -23,6 +23,7 @@ import org.springframework.stereotype.Component;
 import java.io.File;
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -54,6 +55,10 @@ public class TrustedLists {
     // The password of a keystore of public certificates, as published with it.
     private static final String SIGNERS_KEYSTORE_PASSWORD = "dss-password";
 
+    // The lists wait for each other, so a server that does not answer cannot take EU DSS's 60 s.
+    private static final Duration SERVER_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration DOWNLOAD_TIMEOUT = Duration.ofSeconds(60);
+
     private final TrustedListProperties properties;
     private final Clock clock;
     private final TrustedListsCertificateSource certificates = new TrustedListsCertificateSource();
@@ -69,7 +74,7 @@ public class TrustedLists {
 
     @Autowired
     public TrustedLists(TrustedListProperties properties) {
-        this(properties, Clock.systemUTC(), new CommonsDataLoader());
+        this(properties, Clock.systemUTC(), downloader(SERVER_TIMEOUT));
     }
 
     TrustedLists(TrustedListProperties properties, Clock clock, CommonsDataLoader downloader) {
@@ -136,6 +141,16 @@ public class TrustedLists {
                     .setCause(e)
                     .log();
         }
+    }
+
+    /** @param silence how long a server may take to accept the connection or to send something */
+    static CommonsDataLoader downloader(Duration silence) {
+        var downloader = new CommonsDataLoader();
+        downloader.setTimeoutConnection((int) silence.toMillis());
+        downloader.setTimeoutResponse((int) silence.toMillis());
+        downloader.setTimeoutSocket((int) silence.toMillis());
+        downloader.setTimeoutRequest((int) DOWNLOAD_TIMEOUT.toMillis());
+        return downloader;
     }
 
     private static LOTLSource europeanLotl(TrustedListProperties properties) {
