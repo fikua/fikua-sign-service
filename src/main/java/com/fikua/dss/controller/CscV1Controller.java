@@ -15,6 +15,7 @@ import com.fikua.dss.dto.v1.CredentialsListResponse;
 import com.fikua.dss.dto.v1.InfoResponse;
 import com.fikua.dss.dto.v1.SignHashRequest;
 import com.fikua.dss.dto.v1.SignHashResponse;
+import com.fikua.dss.service.CertificateNotInForceException;
 import com.fikua.dss.service.SigningService;
 import com.fikua.dss.service.TokenService;
 import org.springframework.http.ResponseEntity;
@@ -157,6 +158,9 @@ public class CscV1Controller {
                     request.numSignatures(), hashes);
             audit.credentialAuthorized(caller.userId(), request.credentialID());
             return ResponseEntity.ok(new CredentialsAuthorizeResponse(sad, tokenService.sadTtlSeconds()));
+        } catch (CertificateNotInForceException e) {
+            audit.refused(caller.userId(), request.credentialID(), Reason.INVALID_CERTIFICATE_TO_AUTHORIZE);
+            throw e;
         } catch (SecurityException e) {
             audit.refused(caller.userId(), Reason.INVALID_AUTHORIZATION_DATA);
             return ResponseEntity.status(401).body(
