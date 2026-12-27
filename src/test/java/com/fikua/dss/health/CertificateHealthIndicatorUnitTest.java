@@ -104,22 +104,22 @@ class CertificateHealthIndicatorUnitTest {
     }
 
     @Test
-    void downWhenCertNotYetValid() throws Exception {
+    void unknownWhenCertNotYetValid() throws Exception {
         var kp = ecKeyPair();
         var cert = selfSigned(kp, NOW.plusSeconds(3600), NOW.plusSeconds(7200));
         var svc = new StubCredentialService(List.of(cert), kp.getPrivate(), null);
         var h = new CertificateHealthIndicator(svc, fixed).health();
-        assertEquals(Status.DOWN, h.getStatus());
+        assertEquals(Status.UNKNOWN, h.getStatus());
         assertEquals("certificate not yet valid for credential " + CREDENTIAL_ID, h.getDetails().get("reason"));
     }
 
     @Test
-    void downWhenCertExpired() throws Exception {
+    void unknownWhenCertExpired() throws Exception {
         var kp = ecKeyPair();
         var cert = selfSigned(kp, NOW.minusSeconds(7200), NOW.minusSeconds(3600));
         var svc = new StubCredentialService(List.of(cert), kp.getPrivate(), null);
         var h = new CertificateHealthIndicator(svc, fixed).health();
-        assertEquals(Status.DOWN, h.getStatus());
+        assertEquals(Status.UNKNOWN, h.getStatus());
         assertEquals("certificate expired for credential " + CREDENTIAL_ID, h.getDetails().get("reason"));
     }
 

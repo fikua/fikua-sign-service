@@ -271,7 +271,7 @@ Client                                  DSS
 
 ## Production readiness
 
-- **Health** at `GET /health` in `application/health+json` (fikua-docs OBS-17), statuses only. The Actuator, with its details, is on the internal management port 9091. A custom `certificate` component reports DOWN when a certificate is expired, not yet valid, or its private key is missing.
+- **Health** at `GET /health` in `application/health+json` (fikua-docs OBS-17), statuses only. The Actuator, with its details, is on the internal management port 9091. A custom `certificate` component of the configuration reports `warn` (200) when a certificate has expired or is not yet valid: only that credential stops signing, and the container stays healthy for the other clients.
 - **Structured logging**: `logstash-logback-encoder` emits JSON in production and a human-readable line in `local` / `dev` profiles. Bootstrap noise from autoconfigure, Tomcat, OpenTelemetry and Springdoc is demoted to WARN; the Spring banner is off.
 - **Correlation**: every response carries an `X-Request-Id` header (honours an incoming one or generates a UUID). The same id is in the MDC alongside OTEL `trace_id` / `span_id`.
 - **OpenTelemetry** (fikua-docs conv-observability.md): the OpenTelemetry Spring Boot starter exports traces, metrics and logs over OTLP/HTTP with semantic-convention names. Exporters default to `none`; the deployment sets `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_{TRACES,METRICS,LOGS}_EXPORTER=otlp`. `service.version` is the build's version (build-info). Log values are SLF4J key-value pairs (`log.atWarn().addKeyValue(...)`): each one becomes a log attribute. Audit events and the `dss.business.operations` counter: `AuditEvents`.
