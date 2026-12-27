@@ -12,19 +12,25 @@ import org.springframework.context.support.GenericApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.File;
 import java.io.IOException;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -45,21 +51,99 @@ final class RunningService implements AutoCloseable {
     final ConfigurableApplicationContext context;
     private final InMemoryLogRecordExporter records = InMemoryLogRecordExporter.create();
 
+    private final Process process;
+    private final int port;
+    private final int managementPort;
+
+    /** In this JVM. The trusted lists are off, unless {@code properties} turns them on. */
     RunningService(Map<String, String> properties) {
-        var arguments = new ArrayList<>(List.of("--server.port=0", "--management.server.port=0",
-                "--dss.trusted-lists.enabled=false", "--dss.token-ttl-seconds=3600", "--dss.sad-ttl-seconds=300"));
-        properties.forEach((name, value) -> arguments.add("--" + name + "=" + value));
+        var arguments = arguments(properties, 0, 0);
         context = new SpringApplicationBuilder(DssApplication.class)
                 .initializers(c -> ((GenericApplicationContext) c).registerBean("keptAuditEvents",
                         AutoConfigurationCustomizerProvider.class,
                         () -> customizer -> customizer.addLoggerProviderCustomizer((builder, _) ->
                                 builder.addLogRecordProcessor(SimpleLogRecordProcessor.create(records)))))
                 .run(arguments.toArray(String[]::new));
+        process = null;
+        port = context.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+        managementPort = context.getEnvironment().getRequiredProperty("local.management.port", Integer.class);
+    }
+
+    /**
+     * In a JVM of its own, with the processor count, collector and heap of the
+     * deployment, and with {@code firstInClasspath} before the application, to
+     * replace a file the application carries. It has no {@link #context} and its
+     * audit events are not kept. Returns once GET /health answers 200.
+     */
+    static RunningService inItsOwnProcess(Map<String, String> properties, Path firstInClasspath, Path output) {
+        try (var one = new ServerSocket(0); var other = new ServerSocket(0)) {
+            var command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                    "-XX:ActiveProcessorCount=1", "-XX:+UseSerialGC", "-Xmx320m",
+                    "-cp", firstInClasspath + File.pathSeparator + System.getProperty("java.class.path"),
+                    DssApplication.class.getName()));
+            var port = one.getLocalPort();
+            var managementPort = other.getLocalPort();
+            command.addAll(arguments(properties, port, managementPort));
+            one.close();
+            other.close();
+            var process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output.toFile()).start();
+            var service = new RunningService(process, port, managementPort);
+            service.waitUntilHealthy(output);
+            return service;
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private RunningService(Process process, int port, int managementPort) {
+        this.context = null;
+        this.process = process;
+        this.port = port;
+        this.managementPort = managementPort;
+    }
+
+    private static List<String> arguments(Map<String, String> properties, int port, int managementPort) {
+        var all = new LinkedHashMap<>(Map.of("server.port", "" + port, "management.server.port", "" + managementPort,
+                "dss.trusted-lists.enabled", "false", "dss.token-ttl-seconds", "3600", "dss.sad-ttl-seconds", "300"));
+        all.putAll(properties);
+        var arguments = new ArrayList<String>();
+        all.forEach((name, value) -> arguments.add("--" + name + "=" + value));
+        return arguments;
+    }
+
+    private void waitUntilHealthy(Path output) throws IOException {
+        for (var end = System.nanoTime() + Duration.ofMinutes(2).toNanos(); System.nanoTime() < end; pause()) {
+            try {
+                if (health().status() == 200) {
+                    return;
+                }
+            } catch (IllegalStateException _) {
+                // Not listening yet.
+            }
+            if (!process.isAlive()) {
+                break;
+            }
+        }
+        close();
+        throw new IllegalStateException("The service did not start:\n" + Files.readString(output));
+    }
+
+    static void pause() {
+        try {
+            Thread.sleep(50);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     @Override
     public void close() {
-        context.close();
+        if (process != null) {
+            process.destroyForcibly().onExit().join();
+        } else {
+            context.close();
+        }
     }
 
     // -- HTTP ------------------------------------------------------------------
@@ -88,15 +172,24 @@ final class RunningService implements AutoCloseable {
     }
 
     Answer post(String path, String authorization, Object body) {
-        return send("POST", context.getEnvironment().getRequiredProperty("local.server.port", Integer.class), path,
-                authorization, "application/json", JSON.writeValueAsString(body));
+        return send("POST", port, path, authorization, "application/json", JSON.writeValueAsString(body));
+    }
+
+    /** GET /health, the public one. */
+    Answer health() {
+        return send("GET", port, "/health", "", "application/json", null);
+    }
+
+    /** The details of a component in the health of the management port. */
+    JsonNode healthDetails(String component) {
+        return send("GET", managementPort, "/actuator/health", "", "application/json", null)
+                .body().path("components").path(component).path("details");
     }
 
     /** The Authorization header of a client, with a token of POST /oauth2/token. */
     String login(String clientId, String secret) {
         var basic = Base64.getEncoder().encodeToString((clientId + ":" + secret).getBytes(StandardCharsets.UTF_8));
-        var answer = send("POST", context.getEnvironment().getRequiredProperty("local.server.port", Integer.class),
-                "/oauth2/token", "Basic " + basic, "application/x-www-form-urlencoded",
+        var answer = send("POST", port, "/oauth2/token", "Basic " + basic, "application/x-www-form-urlencoded",
                 "grant_type=client_credentials");
         assertThat(answer.status()).as("access token of %s", clientId).isEqualTo(200);
         return "Bearer " + answer.text("access_token");
