@@ -31,6 +31,7 @@ import java.security.Signature;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
@@ -292,10 +293,25 @@ public class CredentialService {
             return CSC_TIME.format(leaf().getNotAfter().toInstant());
         }
 
+        /**
+         * Stops a credential whose certificate is not in force at this moment, whoever owns it.
+         * Both ends of the validity are included (RFC 5280, section 4.1.2.5).
+         *
+         * @throws CertificateNotInForceException when it has expired or is not yet valid
+         */
+        public void requireInForce(Instant now) {
+            if (now.isAfter(leaf().getNotAfter().toInstant())) {
+                throw new CertificateNotInForceException("The credential's certificate has expired");
+            }
+            if (now.isBefore(leaf().getNotBefore().toInstant())) {
+                throw new CertificateNotInForceException("The credential's certificate is not yet valid");
+            }
+        }
+
         /** The signature algorithm credentials/info announces: ecdsa-with-SHA256 (ES256). */
         /** CSC cert.status. */
         public String certificateStatus() {
-            return java.time.Instant.now().isAfter(certificateChain().getFirst().getNotAfter().toInstant())
+            return Instant.now().isAfter(certificateChain().getFirst().getNotAfter().toInstant())
                     ? "expired" : "valid";
         }
 

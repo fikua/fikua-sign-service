@@ -4,6 +4,7 @@ import com.fikua.dss.audit.AuditEvents;
 import com.fikua.dss.audit.AuditEvents.Reason;
 import com.fikua.dss.dto.common.ErrorResponse;
 import com.fikua.dss.service.AccessTokens;
+import com.fikua.dss.service.CertificateNotInForceException;
 import com.fikua.dss.service.CredentialService;
 import com.fikua.dss.service.CredentialService.Credential;
 import com.fikua.dss.service.CredentialService.User;
@@ -11,6 +12,7 @@ import com.fikua.dss.service.TokenService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -67,12 +69,21 @@ class Callers {
     /**
      * The credential a valid SAD of this caller authorizes for these signatures
      * (the SAD is spent), or null; a refusal is audited.
+     *
+     * @throws CertificateNotInForceException when its certificate has expired, also after the
+     *                                        SAD was issued, or is not yet valid
      */
     Credential authorized(Caller caller, String sad, String credentialId, int signatures, List<byte[]> hashes) {
         var credential = credential(caller, credentialId);
         if (credential == null || !tokenService.spendSad(caller.userId(), sad, credentialId, signatures, hashes)) {
             audit.refused(caller.userId(), Reason.INVALID_SAD);
             return null;
+        }
+        try {
+            credential.requireInForce(Instant.now());
+        } catch (CertificateNotInForceException e) {
+            audit.refused(caller.userId(), credential.id(), Reason.INVALID_CERTIFICATE_TO_SIGN);
+            throw e;
         }
         return credential;
     }

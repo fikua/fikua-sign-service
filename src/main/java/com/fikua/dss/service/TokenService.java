@@ -52,6 +52,7 @@ public class TokenService {
     /**
      * @param numSignatures how many signatures it authorizes
      * @param hashes        the only hashes it authorizes; empty when the client did not say (SCAL 1)
+     * @throws CertificateNotInForceException when the certificate has expired or is not yet valid
      */
     public String issueSad(String userId, String credentialId, String password, int numSignatures,
                            List<byte[]> hashes) {
@@ -62,6 +63,8 @@ public class TokenService {
         if (!credential.password().test(password)) {
             throw new SecurityException("Invalid credential password");
         }
+        // After the password: a wrong one learns nothing about the certificate.
+        credential.requireInForce(Instant.now());
         var sad = UUID.randomUUID().toString();
         activeSads.put(sad, new SadEntry(userId, credentialId, Instant.now().plusSeconds(properties.sadTtlSeconds()),
                 numSignatures, List.copyOf(hashes)));

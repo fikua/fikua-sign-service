@@ -29,8 +29,10 @@ import org.springframework.stereotype.Component;
  *       <td>user.id, credential.id</td></tr>
  *   <tr><td>credential.signed</td><td>hashes or documents were signed</td>
  *       <td>user.id, credential.id, signature.count, csc.version</td></tr>
- *   <tr><td>auth.rejected</td><td>a client, token, SAD or authorization data was refused</td>
- *       <td>user.id (only when it is a known user), reason</td></tr>
+ *   <tr><td>auth.rejected</td><td>a client, token, SAD, authorization data or certificate out of its
+ *       validity was refused</td>
+ *       <td>user.id (only when it is a known user), reason; credential.id only with the reason
+ *       invalid_certificate (reviewed on 2026-12-26)</td></tr>
  *   <tr><td>admin.user.created, .adopted, .activated, .deactivated, .secret_rotated</td>
  *       <td>an administrator did it to a user</td><td>admin.id, user.id</td></tr>
  *   <tr><td>admin.credential.created, .csr_downloaded, .certificate_installed, .password_rotated, .revoked</td>
@@ -73,7 +75,9 @@ public class AuditEvents {
         INVALID_CLIENT("invalid_client", "token.issue"),
         INVALID_TOKEN("invalid_token", "request.authenticate"),
         INVALID_AUTHORIZATION_DATA("invalid_authorization_data", "credential.authorize"),
-        INVALID_SAD("invalid_sad", "credential.sign");
+        INVALID_SAD("invalid_sad", "credential.sign"),
+        INVALID_CERTIFICATE_TO_AUTHORIZE("invalid_certificate", "credential.authorize"),
+        INVALID_CERTIFICATE_TO_SIGN("invalid_certificate", "credential.sign");
 
         private final String value;
         private final String operation;
@@ -143,9 +147,17 @@ public class AuditEvents {
      *                    null otherwise (never a value the caller made up)
      */
     public void refused(String knownUserId, Reason reason) {
+        refused(knownUserId, null, reason);
+    }
+
+    /** @param ownCredentialId the credential, only when it is this user's; null otherwise */
+    public void refused(String knownUserId, String ownCredentialId, Reason reason) {
         var attributes = Attributes.builder().put(REASON, reason.value);
         if (knownUserId != null) {
             attributes.put(USER, knownUserId);
+        }
+        if (ownCredentialId != null) {
+            attributes.put(CREDENTIAL, ownCredentialId);
         }
         emit("auth.rejected", attributes);
         count(reason.operation, "rejected", knownUserId, reason.value);

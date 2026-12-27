@@ -88,6 +88,25 @@ class AuditEventsTest {
     }
 
     @Test
+    void rejectionOfACertificateNamesTheCredentialAndCountsForItsOperation() {
+        audit.refused("user-a", "cred-1", Reason.INVALID_CERTIFICATE_TO_AUTHORIZE);
+        audit.refused("user-a", "cred-1", Reason.INVALID_CERTIFICATE_TO_SIGN);
+
+        assertThat(exporter.getFinishedLogRecordItems()).hasSize(2).allSatisfy(record -> {
+            assertThat(record.getAttributes().get(AuditEvents.REASON)).isEqualTo("invalid_certificate");
+            assertThat(record.getAttributes().get(AuditEvents.CREDENTIAL)).isEqualTo("cred-1");
+            assertThat(keys(record)).containsExactlyInAnyOrder(
+                    "event.domain", "event.name", "user.id", "credential.id", "reason");
+        });
+        var points = metrics.collectAllMetrics().stream()
+                .flatMap(m -> m.getLongSumData().getPoints().stream()).toList();
+        assertThat(point(points, "credential.authorize").getAttributes().get(AuditEvents.ERROR_TYPE))
+                .isEqualTo("invalid_certificate");
+        assertThat(point(points, "credential.sign").getAttributes().get(AuditEvents.ERROR_TYPE))
+                .isEqualTo("invalid_certificate");
+    }
+
+    @Test
     void everyEventIsCountedAsABusinessOperation() {
         audit.credentialSigned("user-a", "cred-1", 1, "v2");
         audit.credentialSigned("user-a", "cred-1", 2, "v2");

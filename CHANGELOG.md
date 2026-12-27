@@ -12,6 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Environment `ohvea` for the users of Fikua Ohvea, apart from EUDIStack's DEV, STG and PRO
   (migration V3).
 
+### Fixed
+- A credential whose certificate has expired or is not yet valid no longer authorizes or signs
+  (#91): 400 `invalid_request`, also with a SAD obtained before. The refusal is audited as
+  `auth.rejected` with the reason `invalid_certificate` and the credential.
+- An expired certificate of one deployment credential no longer makes the whole service
+  unhealthy, which stopped every client: `GET /health` answers 200 with `warn` for `certificate`.
+
 ### Changed
 - The licence is proprietary with source available, no longer Apache-2.0. Versions already
   published keep Apache-2.0.

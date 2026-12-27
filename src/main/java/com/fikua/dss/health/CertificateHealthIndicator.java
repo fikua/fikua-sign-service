@@ -11,8 +11,10 @@ import java.time.Instant;
 
 /**
  * Exposes each credential's certificate as an Actuator health component under
- * /health → components.certificate. Returns DOWN as soon as any credential's
- * certificate is not yet valid or has expired.
+ * /health → components.certificate. UNKNOWN (in GET /health, "warn" for this check and 200) as soon as
+ * any credential's certificate is not yet valid or has expired: only that credential
+ * stops signing. With DOWN the container would be unhealthy, and Traefik would stop
+ * routing every other client too.
  */
 @Component("certificate")
 public class CertificateHealthIndicator implements HealthIndicator {
@@ -49,13 +51,13 @@ public class CertificateHealthIndicator implements HealthIndicator {
                 var notAfter = cert.getNotAfter().toInstant();
 
                 if (now.isBefore(notBefore)) {
-                    return Health.down()
+                    return Health.unknown()
                             .withDetail(REASON_KEY, "certificate not yet valid for credential " + id)
                             .withDetail("validFrom", notBefore.toString())
                             .build();
                 }
                 if (now.isAfter(notAfter)) {
-                    return Health.down()
+                    return Health.unknown()
                             .withDetail(REASON_KEY, "certificate expired for credential " + id)
                             .withDetail("validTo", notAfter.toString())
                             .build();
