@@ -11,7 +11,7 @@ import java.time.Instant;
 
 /**
  * Exposes each credential's certificate as an Actuator health component under
- * /health → components.certificate. UNKNOWN ("warn" in GET /health, 200) as soon as
+ * /health → components.certificate. UNKNOWN (in GET /health, "warn" for this check and 200) as soon as
  * any credential's certificate is not yet valid or has expired: only that credential
  * stops signing. With DOWN the container would be unhealthy, and Traefik would stop
  * routing every other client too.

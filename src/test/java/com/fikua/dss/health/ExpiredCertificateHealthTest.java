@@ -59,6 +59,7 @@ class ExpiredCertificateHealthTest {
     void theServiceStaysHealthyAndTellsAboutTheCertificate() throws Exception {
         mockMvc.perform(get("/health"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("pass"))
                 .andExpect(jsonPath("$.checks['certificate:status'][0].status").value("warn"));
     }
 }

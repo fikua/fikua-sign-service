@@ -110,6 +110,23 @@ class CscV1ControllerTest extends IntegrationTestBase {
     // -- /csc/v1/credentials/authorize -----------------------------------------
 
     @Test
+    void authorizeRejectsAMissingPinOrSeveralSignatures() throws Exception {
+        var hash = sha256Base64Url("hello".getBytes());
+        for (var req : List.of(
+                new CredentialsAuthorizeRequest("mock-credential-001", 1, List.of(hash), " ", null, null, null),
+                new CredentialsAuthorizeRequest("mock-credential-001", 2, List.of(hash), "mock-password", null, null,
+                        null))) {
+            mockMvc.perform(post("/csc/v1/credentials/authorize")
+                            .header("Authorization", bearer())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(mapper.writeValueAsString(req)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("invalid_request"))
+                    .andExpect(jsonPath("$.SAD").doesNotExist());
+        }
+    }
+
+    @Test
     void authorizeUsesPinNotAuthData() throws Exception {
         var hash = sha256Base64Url("hello".getBytes());
         var req = new CredentialsAuthorizeRequest(
