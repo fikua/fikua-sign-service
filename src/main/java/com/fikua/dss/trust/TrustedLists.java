@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -39,6 +40,10 @@ import java.util.concurrent.TimeUnit;
  * ({@code trust/eu-lotl-signers.p12}, from the EU DSS demonstrations, OJ
  * C/2026/1944) and the pivot LoTLs after it; a list with an invalid signature or
  * past its next update is not trusted ({@link ExpirationAndSignatureCheckStrategy}).
+ *
+ * <p>One list at a time. By default EU DSS verifies them all at once, about 30 threads
+ * that left no turn for the signatures on the single CPU of the container: signing was
+ * 35 times slower until the lists were loaded.
  */
 @Component
 @ConditionalOnProperty(prefix = "dss.trusted-lists", name = "enabled", havingValue = "true", matchIfMissing = true)
@@ -55,6 +60,9 @@ public class TrustedLists {
     private final TLValidationJob job = new TLValidationJob();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().name("trusted-lists").daemon().factory());
+    // Not the scheduler: a refresh waits on it for the analysis of every list.
+    private final ExecutorService analysis = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().name("trusted-lists-analysis").daemon().factory());
 
     private volatile Instant lastRefresh;
     private volatile String lastError;
@@ -72,6 +80,7 @@ public class TrustedLists {
         job.setOfflineDataLoader(loader(cache, -1, new IgnoreDataLoader()));
         job.setOnlineDataLoader(new UnchangedListLoader(cache, downloader));
         job.setTrustedListCertificateSource(certificates);
+        job.setExecutorService(analysis);
         job.setSynchronizationStrategy(new ExpirationAndSignatureCheckStrategy());
     }
 
@@ -100,6 +109,7 @@ public class TrustedLists {
     @PreDestroy
     public void stop() {
         scheduler.shutdownNow();
+        analysis.shutdownNow();
     }
 
     /** Offline first (the copy on disk, no network), then online; never throws. */
