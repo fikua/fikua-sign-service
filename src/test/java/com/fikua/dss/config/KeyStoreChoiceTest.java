@@ -75,8 +75,8 @@ class KeyStoreChoiceTest {
         var key = "dss.keys.master-key=" + MASTER_KEY;
         runner.withPropertyValues(key).run(context ->
                 context.getBean(ManagedCredentials.class).createWithUser(
-                        new ManagedUser("altia-dev", "Altia", Environment.DEV, "", true),
-                        "altia-dev-001", "secret"));
+                        new ManagedUser("acme-dev", "Acme", Environment.DEV, "", true),
+                        "acme-dev-001", "secret"));
 
         runner.withPropertyValues(token()).run(context -> {
             assertThat(context).hasFailed();

@@ -74,7 +74,7 @@ class UsersDatabaseIntegrationTest extends IntegrationTestBase {
 
     @Test
     void aUserOfTheDatabaseOnlyHasNoCredentialsYet() {
-        managed.create(new ManagedUser("only-in-database", "Altia", Environment.DEV, "", true));
+        managed.create(new ManagedUser("only-in-database", "Acme", Environment.DEV, "", true));
         assertNotNull(credentials.user("only-in-database"));
         assertTrue(credentials.user("only-in-database").credentialIds().isEmpty());
         managed.setActive("only-in-database", false);

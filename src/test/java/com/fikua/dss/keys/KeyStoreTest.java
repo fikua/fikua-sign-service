@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class KeyStoreTest {
 
     private static final String SCHEMA = "key_store_test";
-    private static final String ID = "altia-dev-002";
+    private static final String ID = "acme-dev-002";
 
     private final TestCa ca = new TestCa("CN=Accepted CA");
     private JdbcClient jdbc;
@@ -66,8 +66,8 @@ class KeyStoreTest {
         credentials = new ManagedCredentials(users, keys,
                 new CredentialCertificates(keys, List.of(ca.certificate), Clock.systemUTC()),
                 new TransactionTemplate(new DataSourceTransactionManager(dataSource)), "taken-001"::equals);
-        users.create(new ManagedUser("altia-dev", "Altia", Environment.DEV, "", true));
-        credentials.create(ID, "altia-dev", "secret");
+        users.create(new ManagedUser("acme-dev", "Acme", Environment.DEV, "", true));
+        credentials.create(ID, "acme-dev", "secret");
     }
 
     private static byte[] digest() throws Exception {
@@ -138,24 +138,24 @@ class KeyStoreTest {
 
     @Test
     void eachCredentialHasItsOwnKey() {
-        credentials.create("altia-dev-003", "altia-dev", "secret");
-        assertNotEquals(keys.publicKey(ID), keys.publicKey("altia-dev-003"));
+        credentials.create("acme-dev-003", "acme-dev", "secret");
+        assertNotEquals(keys.publicKey(ID), keys.publicKey("acme-dev-003"));
     }
 
     @Test
     void anAlteredOrMovedKeyDoesNotSign() throws Exception {
         var digest = digest();
-        credentials.create("altia-dev-003", "altia-dev", "secret");
+        credentials.create("acme-dev-003", "acme-dev", "secret");
         jdbc.sql("""
                 update dss_credential_key a set encrypted_dek = b.encrypted_dek, dek_nonce = b.dek_nonce,
                     encrypted_key = b.encrypted_key, key_nonce = b.key_nonce
                 from dss_credential_key b where a.credential_id = :a and b.credential_id = :b""")
-                .param("a", ID).param("b", "altia-dev-003").update();
+                .param("a", ID).param("b", "acme-dev-003").update();
         assertThrows(IllegalStateException.class, () -> keys.sign(ID, digest));
 
         jdbc.sql("update dss_credential_key set encrypted_key = set_byte(encrypted_key, 5, 255 - get_byte(encrypted_key, 5)) "
-                + "where credential_id = 'altia-dev-003'").update();
-        assertThrows(IllegalStateException.class, () -> keys.sign("altia-dev-003", digest));
+                + "where credential_id = 'acme-dev-003'").update();
+        assertThrows(IllegalStateException.class, () -> keys.sign("acme-dev-003", digest));
     }
 
     @Test
@@ -176,7 +176,7 @@ class KeyStoreTest {
 
     @Test
     void theCsrIsOfTheCredentialsKeyAndSignedWithIt() throws Exception {
-        var pem = credentials.csr(ID, "C=ES,O=Altia,CN=altia-dev");
+        var pem = credentials.csr(ID, "C=ES,O=Acme,CN=acme-dev");
         try (var parser = new PEMParser(new StringReader(pem))) {
             var csr = (PKCS10CertificationRequest) parser.readObject();
             assertTrue(csr.isSignatureValid(new JcaContentVerifierProviderBuilder().build(keys.publicKey(ID))));
@@ -247,13 +247,13 @@ class KeyStoreTest {
 
     @Test
     void anIdOfTheConfigurationIsNotReused() {
-        assertThrows(InvalidRequestException.class, () -> credentials.create("taken-001", "altia-dev", "secret"));
+        assertThrows(InvalidRequestException.class, () -> credentials.create("taken-001", "acme-dev", "secret"));
     }
 
     @Test
     void aCredentialAndItsKeyAreCreatedTogether() {
         jdbc.sql("alter table dss_credential_key rename to gone").update();
-        assertThrows(RuntimeException.class, () -> credentials.create("altia-dev-009", "altia-dev", "secret"));
-        assertTrue(users.credential("altia-dev-009").isEmpty());
+        assertThrows(RuntimeException.class, () -> credentials.create("acme-dev-009", "acme-dev", "secret"));
+        assertTrue(users.credential("acme-dev-009").isEmpty());
     }
 }
