@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ListSignersTest {
 
     private static final String SCHEMA = "list_signers_test";
-    private static final String ID = "altia-lists-dev-001";
+    private static final String ID = "acme-lists-dev-001";
     private static final Subject SUBJECT = new Subject("ES", "Scheme Operator (TEST)", "List signer DEV (TEST)");
 
     private ManagedUsers users;
@@ -58,12 +58,12 @@ class ListSignersTest {
                 new MasterKeys(Base64.getEncoder().encodeToString(new byte[32]), null));
         signers = new ListSigners(users, keys, new TransactionTemplate(new DataSourceTransactionManager(dataSource)),
                 "taken-001"::equals, Clock.systemUTC());
-        users.create(new ManagedUser("altia-lists-dev", "Altia", Environment.DEV, "Lists", true));
+        users.create(new ManagedUser("acme-lists-dev", "Acme", Environment.DEV, "Lists", true));
     }
 
     @Test
     void theCertificateHasTheProfileOfAListSigner() throws Exception {
-        var certificate = signers.create(ID, "altia-lists-dev", "secret", SUBJECT);
+        var certificate = signers.create(ID, "acme-lists-dev", "secret", SUBJECT);
         certificate.verify(certificate.getPublicKey());
         assertEquals(certificate.getIssuerX500Principal(), certificate.getSubjectX500Principal());
         assertTrue(certificate.getSubjectX500Principal().getName().contains("O=Scheme Operator (TEST)"));
@@ -79,7 +79,7 @@ class ListSignersTest {
 
     @Test
     void itIsThenAnActiveCredentialThatSigns() throws Exception {
-        var certificate = signers.create(ID, "altia-lists-dev", "secret", SUBJECT);
+        var certificate = signers.create(ID, "acme-lists-dev", "secret", SUBJECT);
         assertEquals(Status.ACTIVE, users.credential(ID).orElseThrow().status());
         assertTrue(users.passwordMatches(ID, "secret"));
         assertEquals(certificate, CredentialCertificates.parse(users.certificateChain(ID).orElseThrow()).getFirst());
@@ -94,7 +94,7 @@ class ListSignersTest {
     void itNeedsAUserAndAFreeId() {
         assertThrows(InvalidRequestException.class, () -> signers.create(ID, "nobody", "secret", SUBJECT));
         assertThrows(InvalidRequestException.class,
-                () -> signers.create("taken-001", "altia-lists-dev", "secret", SUBJECT));
+                () -> signers.create("taken-001", "acme-lists-dev", "secret", SUBJECT));
         assertTrue(users.credential(ID).isEmpty());
     }
 
@@ -102,7 +102,7 @@ class ListSignersTest {
     void theCommandPrintsTheCertificateAndThePassword() {
         var out = new ByteArrayOutputStream();
         var environment = new MockEnvironment()
-                .withProperty("dss.list-signer.user", "altia-lists-dev")
+                .withProperty("dss.list-signer.user", "acme-lists-dev")
                 .withProperty("dss.list-signer.credential", ID)
                 .withProperty("dss.list-signer.country", "ES")
                 .withProperty("dss.list-signer.organisation", "Scheme Operator (TEST)")

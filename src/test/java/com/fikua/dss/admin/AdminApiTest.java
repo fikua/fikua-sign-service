@@ -157,7 +157,7 @@ class AdminApiTest extends IntegrationTestBase {
 
     private JsonNode create(String id) throws Exception {
         return json(call(HttpMethod.POST, "/admin/v1/users", """
-                {"clientId":"%s","customer":"Altia","environment":"dev","description":"Issuer"}""".formatted(id))
+                {"clientId":"%s","customer":"Acme","environment":"dev","description":"Issuer"}""".formatted(id))
                 .andExpect(status().isCreated()));
     }
 
@@ -207,7 +207,7 @@ class AdminApiTest extends IntegrationTestBase {
     void aMachinesTokenIsNotAnAdministrators() throws Exception {
         // Its own token of the service and one of a machine, with the right audience.
         for (var token : List.of(tokenService.issueAccessToken("mock-client", "mock-secret"),
-                SERVER.token("altia-dev"))) {
+                SERVER.token("acme-dev"))) {
             mockMvc.perform(on(PORT, HttpMethod.GET, "/admin/v1/users").header("Authorization", "Bearer " + token))
                     .andExpect(status().is4xxClientError());
         }
@@ -229,7 +229,7 @@ class AdminApiTest extends IntegrationTestBase {
                     .andExpect(content().string(not(containsString(clients.secrets.get("acme-dev")))));
         }
         call(HttpMethod.GET, "/admin/v1/users/acme-dev", null)
-                .andExpect(jsonPath("$.customer").value("Altia")).andExpect(jsonPath("$.environment").value("dev"))
+                .andExpect(jsonPath("$.customer").value("Acme")).andExpect(jsonPath("$.environment").value("dev"))
                 .andExpect(jsonPath("$.credentials[0].status").value("pending"))
                 .andExpect(jsonPath("$.credentials[0].key").value("service"))
                 .andExpect(jsonPath("$.credentials[0].certificate").doesNotExist());
@@ -253,7 +253,7 @@ class AdminApiTest extends IntegrationTestBase {
                 .sql("insert into dss_credential (id, client_id, password_hash) values ('undone-dev-001', 'taken-dev', 'x')")
                 .update();
         call(HttpMethod.POST, "/admin/v1/users", """
-                {"clientId":"undone-dev","customer":"Altia","environment":"dev"}""").andExpect(status().isConflict());
+                {"clientId":"undone-dev","customer":"Acme","environment":"dev"}""").andExpect(status().isConflict());
         assertFalse(clients.secrets.containsKey("undone-dev"));
         assertTrue(users.user("undone-dev").isEmpty());
     }
@@ -262,7 +262,7 @@ class AdminApiTest extends IntegrationTestBase {
     void withoutTheAuthorizationServerNothingIsCreated() throws Exception {
         clients.down = true;
         call(HttpMethod.POST, "/admin/v1/users", """
-                {"clientId":"down-dev","customer":"Altia","environment":"dev"}""").andExpect(status().isBadGateway());
+                {"clientId":"down-dev","customer":"Acme","environment":"dev"}""").andExpect(status().isBadGateway());
         assertTrue(users.user("down-dev").isEmpty());
     }
 
@@ -349,10 +349,10 @@ class AdminApiTest extends IntegrationTestBase {
     @Test
     void theCsrHasTheSubjectAsked() throws Exception {
         create("csr-dev");
-        var pem = call(HttpMethod.GET, "/admin/v1/credentials/csr-dev-001/csr?subject=C=ES,O=Altia,CN=csr", null)
+        var pem = call(HttpMethod.GET, "/admin/v1/credentials/csr-dev-001/csr?subject=C=ES,O=Acme,CN=csr", null)
                 .andReturn().getResponse().getContentAsString();
         try (var parser = new PEMParser(new StringReader(pem))) {
-            assertTrue(((PKCS10CertificationRequest) parser.readObject()).getSubject().toString().contains("O=Altia"));
+            assertTrue(((PKCS10CertificationRequest) parser.readObject()).getSubject().toString().contains("O=Acme"));
         }
     }
 

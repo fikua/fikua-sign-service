@@ -53,12 +53,12 @@ class KeyMigrationTest {
         var credentials = new ManagedCredentials(users, database,
                 new CredentialCertificates(database, List.of(), Clock.systemUTC()),
                 new TransactionTemplate(new DataSourceTransactionManager(dataSource)), _ -> false);
-        users.create(new ManagedUser("altia-dev", "Altia", Environment.DEV, "", true));
+        users.create(new ManagedUser("acme-dev", "Acme", Environment.DEV, "", true));
         // Ids of their own: the token is shared by every test of the run.
         a = "mig-" + UUID.randomUUID();
         b = "mig-" + UUID.randomUUID();
-        credentials.create(a, "altia-dev", "secret");
-        credentials.create(b, "altia-dev", "secret");
+        credentials.create(a, "acme-dev", "secret");
+        credentials.create(b, "acme-dev", "secret");
     }
 
     private static byte[] digest() throws Exception {
